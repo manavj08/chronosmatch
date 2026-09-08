@@ -18,13 +18,15 @@ Run:
     python setup_demo.py       (one-time, builds the Cython extension)
     python run_dashboard_demo.py
 
-Press Ctrl+C to exit early, or it stops on its own after
-DEMO_DURATION_SECONDS.
+Press Ctrl+C to exit --- by default the demo now runs forever (no
+auto-stop) until you do. Pass --duration N to restore the old
+bounded-run behavior.
 """
 
 import curses
 import multiprocessing
 import os
+import signal
 import sys
 import time
 
@@ -36,7 +38,7 @@ from shared.ring_buffer import RingBuffer
 from shared.shared_memory import reset_shared_region
 from simulator.order_generator import generate_order
 
-DEMO_DURATION_SECONDS = 20
+DEMO_DURATION_SECONDS = None  # None = run until Ctrl+C
 ORDERS_PER_SECOND = 8
 RING_BUFFER_CAPACITY = 256
 
@@ -44,17 +46,27 @@ RING_BUFFER_CAPACITY = 256
 def generator_process(duration: float = DEMO_DURATION_SECONDS, rate: float = ORDERS_PER_SECOND):
     """Same role as run_demo.py's generator_process, but silent ---
     printing to stdout while curses/ANSI owns the terminal would corrupt
-    the dashboard's display."""
+    the dashboard's display.
+
+    duration=None means run forever; the parent sends SIGTERM to this
+    process on Ctrl+C (see main()), which raises SystemExit here via the
+    handler installed below and breaks the loop cleanly.
+    """
+    signal.signal(signal.SIGTERM, lambda signum, frame: (_ for _ in ()).throw(SystemExit()))
+
     rb = RingBuffer(capacity=RING_BUFFER_CAPACITY, create=False)
     interval = 1.0 / rate
-    end_time = time.time() + duration
+    end_time = None if duration is None else time.time() + duration
 
-    while time.time() < end_time:
-        order = generate_order()
-        while rb.is_full():
-            time.sleep(0.01)
-        rb.write_order(order)
-        time.sleep(interval)
+    try:
+        while end_time is None or time.time() < end_time:
+            order = generate_order()
+            while rb.is_full():
+                time.sleep(0.01)
+            rb.write_order(order)
+            time.sleep(interval)
+    except SystemExit:
+        pass
 
 
 def dashboard_process(mode: str = None, duration: float = DEMO_DURATION_SECONDS):
@@ -100,7 +112,7 @@ def main():
     parser.add_argument("--mode", choices=["auto", "curses", "ansi"], default="auto",
                         help="Display mode: 'auto' (default), 'curses', or 'ansi'")
     parser.add_argument("--duration", type=float, default=DEMO_DURATION_SECONDS,
-                        help=f"Duration in seconds (default: {DEMO_DURATION_SECONDS})")
+                        help="Duration in seconds (default: run forever until Ctrl+C)")
     parser.add_argument("--rate", type=float, default=ORDERS_PER_SECOND,
                         help=f"Orders per second (default: {ORDERS_PER_SECOND})")
     args = parser.parse_args()
@@ -127,8 +139,24 @@ def main():
     gen.start()
     dash.start()
 
-    gen.join()
-    dash.join()
+    # The dashboard process owns the terminal and catches Ctrl+C itself
+    # (see dashboard/live_dashboard.py's KeyboardInterrupt handling), so
+    # it exits on its own. The generator has no terminal/keyboard access
+    # and would otherwise keep running as an orphan after the dashboard
+    # closes --- so once the dashboard exits, explicitly stop the
+    # generator too (SIGTERM, with a short wait then a hard kill as a
+    # fallback) before reporting status.
+    try:
+        dash.join()
+    except KeyboardInterrupt:
+        dash.join()
+
+    if gen.is_alive():
+        gen.terminate() if sys.platform == "win32" else os.kill(gen.pid, signal.SIGTERM)
+        gen.join(timeout=2)
+        if gen.is_alive():
+            gen.terminate()
+            gen.join()
 
     report_exit_status("Dashboard demo finished.", generator=gen, dashboard=dash)
 

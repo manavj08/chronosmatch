@@ -45,3 +45,11 @@ are in `chronosmatch_project/HOW_TO_RUN.md`.
 | Latency Monitor (curses) | Live Bid/Ask, whale highlighting, live p50/p95/p99/p999 microsecond latency |
 | Resiliency (SQLite ledger) | Async background flusher, duplicate-safe, verified against the engine's own trade count |
 | Full end-to-end integration | `run_full_integration_demo.py` runs all five stages together in one verified run |
+
+## Recent change
+
+`run_dashboard_demo.py` now runs indefinitely by default (no auto-stop) —
+press Ctrl+C to exit whenever you like, e.g. after "Orders processed" has
+climbed to whatever number you want to show a client. Pass `--duration N`
+to restore the old fixed-length behavior. Ctrl+C now also cleanly stops
+the background order generator, not just the visible dashboard.

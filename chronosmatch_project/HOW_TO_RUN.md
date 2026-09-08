@@ -110,8 +110,10 @@ from/writing to the shared-memory ring buffer. Shows a live Bid/Ask
 order book, running totals, live p50/p95/p99/p999 latency in
 microseconds (sourced directly from the engine's own
 `get_latency_stats()`), and highlights any trade at or above 50 units
-of quantity as a "whale" trade. Runs 20 seconds by default, or press
-Ctrl+C to exit early.
+of quantity as a "whale" trade. Runs forever by default (no auto-stop)
+— press Ctrl+C to exit whenever you're done, e.g. once "Orders
+processed" has climbed as high as you want to show. Pass `--duration N`
+if you want it to stop on its own after N seconds instead.
 
 **Display Modes & Terminal Compatibility:**
 The dashboard automatically detects your environment:
@@ -122,7 +124,8 @@ You can also explicitly select the display mode, duration, or order rate via CLI
 ```
 python run_dashboard_demo.py --mode ansi              # force ANSI text mode
 python run_dashboard_demo.py --mode curses            # force curses mode
-python run_dashboard_demo.py --duration 30 --rate 10  # customize duration & order rate
+python run_dashboard_demo.py --rate 500               # run forever at a faster order rate
+python run_dashboard_demo.py --duration 30 --rate 10  # stop automatically after 30s instead
 ```
 
 **Reading the latency numbers:** at this demo's default (small,
