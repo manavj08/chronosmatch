@@ -53,3 +53,8 @@ press Ctrl+C to exit whenever you like, e.g. after "Orders processed" has
 climbed to whatever number you want to show a client. Pass `--duration N`
 to restore the old fixed-length behavior. Ctrl+C now also cleanly stops
 the background order generator, not just the visible dashboard.
+
+
+## Companion Web UI
+
+The `frontend/` directory provides a multi-page dashboard (`index.html`, `dashboard.html`, `orderbook.html`, `trades.html`, `analytics.html`, `logs.html`, and `settings.html`) for inspecting live order book depth, trade execution history, and system telemetry.
